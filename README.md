@@ -93,3 +93,9 @@ The site holds one apt suite, `stable`, with one component, `main`; a dnf reposi
   * `PATH="$PWD/.venv/bin:$PATH" pre-commit run --all-files` and `PATH="$PWD/.venv/bin:$PATH" yamllint --strict .`
   * The `pre-push` hook runs gitleaks over the commits being pushed, so install it (`brew install gitleaks`).
 * `scripts/test-repository.sh` runs on Linux with Docker, nFPM, GnuPG, `apt-ftparchive`, and `createrepo_c`. Behind a proxy, `DOCKER_RUN_ARGS` adds `docker run` arguments and `TEST_SETUP_SCRIPT` names a script run as root in each container before the test.
+
+## Licenses
+
+The files in this repository are under the [BSD 3-Clause license](LICENSE).
+
+The packages the repository serves are built by their own projects and keep their own licenses, each described in that project's README: [py-findbig](https://github.com/cdf-eagles/py-findbig#licenses) (BSD 3-Clause) and [zpool-status-exporter](https://github.com/cdf-eagles/zpool-status-exporter#licenses) (BSD 3-Clause, with statically linked Go modules under Apache 2.0, MIT, and BSD 3-Clause). The image in `images/alpine-index/` is a build tool only and is not published.
