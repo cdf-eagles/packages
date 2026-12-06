@@ -1,3 +1,4 @@
 # One release file per line, added by zpool-status-exporter's release workflow:
 # <tag> <release candidate tag> <file> <sha256>
 v1.2.0 v1.2.0-rc.1 zpool-status-exporter-1.2.0-1.x86_64.rpm e69fd00bd976c1aaf2dd684abdddd67e8b2ce6db8c7abb4e1d926809670d5d3c
+v1.2.1 v1.2.1-rc.2 zpool-status-exporter-1.2.1-1.x86_64.rpm 061645cc93df50f05d6ebaa7e6f557a41765b835dd11c2f56c6bce05d6857428
