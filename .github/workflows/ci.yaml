@@ -61,6 +61,9 @@ jobs:
           pre-commit --version
           pre-commit run --all-files --show-diff-on-failure
 
+      - name: Test which release files the site serves
+        run: sh scripts/test-select-release-files.sh
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-24.04
@@ -93,7 +96,7 @@ jobs:
   repository:
     name: Repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -124,6 +127,26 @@ jobs:
 
       - name: Install, upgrade, and refuse an untrusted key on each distribution
         run: sh scripts/test-repository.sh
+
+      # The Deploy workflow builds the FreeBSD catalogue in the same virtual
+      # machine and reads the site back from it, so the run writes a file
+      # for the next step to find.
+      - name: Install, upgrade, and refuse an untrusted key on FreeBSD 15.1
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b  # v1.6.0
+        with:
+          release: "15.1"
+          run: |
+            set -eu
+            freebsd-version
+            sh scripts/test-freebsd-repository.sh
+            mkdir -p freebsd-test-out
+            pkg -v > freebsd-test-out/pkg-version
+
+      - name: Check the virtual machine's files came back
+        run: |
+          set -euo pipefail
+          test -s freebsd-test-out/pkg-version
+          echo "pkg $(cat freebsd-test-out/pkg-version)"
 
   snyk:
     name: Snyk
