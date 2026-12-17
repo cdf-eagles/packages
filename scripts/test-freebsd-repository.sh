@@ -150,37 +150,42 @@ fi
 echo "PASS build: refused a second version of packages-test"
 
 echo "== freebsd: refuse a catalogue signed by an untrusted key"
-# pkg update reports a bad signature, drops the repository's catalogue, and
-# still exits 0 ("All repositories are up to date"), so the test reads its
-# error and then checks that nothing can be installed from the catalogue.
-# The same query with the right key is the control.
+# pkg update reports a bad signature and exits 0 ("All repositories are up
+# to date"), keeping any catalogue it verified before, so a fresh package
+# database (PKG_DBDIR) holds no earlier one: with the untrusted key nothing
+# can be queried from it, and the same steps with the right key are the
+# control. Messages: "signature verification failure"
+# (libpkg/pkgsign_ossl.c) and "Invalid signature" (libpkg/pkg_repo.c).
+# fresh_query KEY-FILE NAME: update a fresh database trusting KEY-FILE's
+# public half, then query packages-test from it.
+fresh_query() {
+    mkdir -p "${work}/db-$2"
+    openssl rsa -in "$1" -pubout -out "${PKG_PUBKEY}" 2> /dev/null
+    set +e
+    pkg -o PKG_DBDIR="${work}/db-$2" -R "${work}/repos" update -f > "${work}/$2-update.log" 2>&1
+    echo "pkg update ($2) rc=$?"
+    pkg -o PKG_DBDIR="${work}/db-$2" -R "${work}/repos" rquery -U -r packages '%n-%v' packages-test \
+        > "${work}/$2-query.log" 2>&1
+    echo "pkg rquery ($2) rc=$?"
+    set -e
+    cat "${work}/$2-update.log" "${work}/$2-query.log"
+}
 openssl genrsa -out "${work}/untrusted.rsa" 2048 2> /dev/null
-openssl rsa -in "${work}/untrusted.rsa" -pubout -out "${PKG_PUBKEY}" 2> /dev/null
-set +e
-tpkg update -f > "${work}/untrusted.log" 2>&1
-echo "pkg update rc=$?"
-set -e
-cat "${work}/untrusted.log"
-# pkg reports "Invalid signature" (libpkg/pkg_repo.c) and "signature
-# verification failure" (libpkg/pkgsign_ossl.c).
-if ! grep -Eqi 'invalid signature|signature verification fail' "${work}/untrusted.log"; then
+fresh_query "${work}/untrusted.rsa" untrusted
+if ! grep -Eqi 'invalid signature|signature verification fail' "${work}/untrusted-update.log"; then
     echo "FAIL freebsd: pkg update gave no signature error with an untrusted key" >&2
     exit 1
 fi
-tpkg rquery -U -r packages '%n-%v' packages-test > "${work}/untrusted-query.log" 2>&1 || true
-cat "${work}/untrusted-query.log"
 if grep -qx 'packages-test-1.0.1' "${work}/untrusted-query.log"; then
-    echo "FAIL freebsd: the catalogue signed by an untrusted key is still usable" >&2
+    echo "FAIL freebsd: a catalogue signed by an untrusted key was taken" >&2
     exit 1
 fi
-openssl rsa -in "${PKG_KEY_FILE}" -pubout -out "${PKG_PUBKEY}" 2> /dev/null
-tpkg update -f
-tpkg rquery -U -r packages '%n-%v' packages-test > "${work}/trusted-query.log" 2>&1 || true
-cat "${work}/trusted-query.log"
-if ! grep -qx 'packages-test-1.0.1' "${work}/trusted-query.log"; then
-    echo "FAIL freebsd: the catalogue is not usable again with the right key" >&2
+fresh_query "${PKG_KEY_FILE}" trusted
+if grep -Eqi 'invalid signature|signature verification fail' "${work}/trusted-update.log" \
+    || ! grep -qx 'packages-test-1.0.1' "${work}/trusted-query.log"; then
+    echo "FAIL freebsd: a fresh database did not take the catalogue with the right key" >&2
     exit 1
 fi
-echo "PASS freebsd: pkg refused the catalogue with an untrusted key and took it back with the right one"
+echo "PASS freebsd: pkg refused the catalogue with an untrusted key and took it with the right one"
 
 echo "FREEBSD REPOSITORY TEST PASS"
