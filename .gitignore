@@ -4,6 +4,10 @@
 # Build output
 release-files/
 site-out/
+freebsd-test-out/
+
+# The FreeBSD catalogue key while the Deploy workflow builds the catalogue
+.freebsd-key/
 
 # Environment files may hold secrets
 .env

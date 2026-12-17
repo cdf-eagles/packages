@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-12-17
+  - A signed FreeBSD pkg repository for FreeBSD 15 on amd64 joins the site (`freebsd/${ABI}`, set up with `packages.conf`), so `pkg install findbig` and `pkg install zpool-status-exporter` work and `pkg upgrade` offers each new release. The `Deploy` workflow builds the catalogue in a FreeBSD 15.1 virtual machine and signs it with the apk RSA key (`APK_SIGNING_KEY`), and the lists add the `.pkg` of findbig v0.7.0 and zpool-status-exporter v1.2.1. The build refuses a package for another ABI and a second package of one name or origin, since pkg keeps one package of each origin from a repository. Found internally from backlog item 782.
+  - Releases leave the site 90 days after they were published (`RETENTION_DAYS`), except the newest release of each project in each format; the FreeBSD catalogue holds only the newest `.pkg`. `Deploy` also runs weekly so expired releases go without a push, and the lists in `sources/` still record every release. Found internally from backlog item 782.
+  - Continuous integration (CI) tests the retention against fixed lists in the `Lint` job, and the `Repository` job proves the FreeBSD repository end to end in a FreeBSD 15.1 virtual machine: two stand-in packages install and upgrade, and pkg refuses the catalogue under an untrusted key.
 - 2026-12-06
   - Continuous integration (CI) pins the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4, the newest releases the CI runners can install. Found internally from backlog item 637.
 - 2026-12-05

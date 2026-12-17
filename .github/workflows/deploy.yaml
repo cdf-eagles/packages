@@ -5,6 +5,9 @@ name: Deploy
 on:
   push:
     branches: [main]
+  schedule:
+    # Weekly, so releases past the retention leave the site without a push.
+    - cron: '41 6 * * 2'
   workflow_dispatch:
 
 permissions:
@@ -17,12 +20,16 @@ concurrency:
 env:
   SITE_URL: https://cdf-eagles.github.io/packages
   APK_KEY_NAME: py-findbig
+  # Where FreeBSD clients keep the RSA public key, named in packages.conf.
+  PKG_PUBKEY: /usr/local/etc/ssl/pkg/py-findbig.rsa.pub
+  # Days an older release stays on the site; the newest is always kept.
+  RETENTION_DAYS: 90
 
 jobs:
   build:
     name: Build the repositories
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       attestations: read
@@ -92,9 +99,41 @@ jobs:
         if: steps.fetch.outputs.files != '0'
         run: sh scripts/build-repository.sh release-files site-out
 
+      # The FreeBSD catalogue is signed with the apk RSA key. The virtual
+      # machine sees only the workspace, so the key is copied there and
+      # removed by both sides once the catalogue is built.
+      - name: Hand the RSA key to the FreeBSD build
+        if: steps.fetch.outputs.files != '0'
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir .freebsd-key
+          cp "${APK_KEY_FILE}" ".freebsd-key/${APK_KEY_NAME}.rsa"
+
+      - name: Build and sign the FreeBSD repository
+        if: steps.fetch.outputs.files != '0'
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b  # v1.6.0
+        with:
+          release: "15.1"
+          envs: SITE_URL PKG_PUBKEY APK_KEY_NAME
+          run: |
+            set -eu
+            trap 'rm -rf .freebsd-key' EXIT
+            freebsd-version
+            PKG_KEY_FILE=".freebsd-key/${APK_KEY_NAME}.rsa" \
+              sh scripts/build-freebsd-repository.sh release-files site-out
+
+      - name: Check the FreeBSD repository came back
+        if: steps.fetch.outputs.files != '0'
+        run: |
+          set -euo pipefail
+          test -s "site-out/freebsd/FreeBSD:15:amd64/meta.conf"
+          test -s site-out/packages.conf
+          ls -l "site-out/freebsd/FreeBSD:15:amd64" "site-out/freebsd/FreeBSD:15:amd64/All"
+
       - name: Remove the signing keys
         if: always()
-        run: rm -rf "${RUNNER_TEMP}/gnupg" "${RUNNER_TEMP}/apk"
+        run: rm -rf "${RUNNER_TEMP}/gnupg" "${RUNNER_TEMP}/apk" .freebsd-key
 
       - name: Upload the site
         if: steps.fetch.outputs.files != '0'
