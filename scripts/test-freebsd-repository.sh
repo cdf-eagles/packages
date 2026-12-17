@@ -150,22 +150,37 @@ fi
 echo "PASS build: refused a second version of packages-test"
 
 echo "== freebsd: refuse a catalogue signed by an untrusted key"
+# pkg update reports a bad signature, drops the repository's catalogue, and
+# still exits 0 ("All repositories are up to date"), so the test reads its
+# error and then checks that nothing can be installed from the catalogue.
+# The same query with the right key is the control.
 openssl genrsa -out "${work}/untrusted.rsa" 2048 2> /dev/null
 openssl rsa -in "${work}/untrusted.rsa" -pubout -out "${PKG_PUBKEY}" 2> /dev/null
-if tpkg update -f > "${work}/untrusted.log" 2>&1; then
-    cat "${work}/untrusted.log" >&2
-    echo "FAIL freebsd: pkg accepted the catalogue with an untrusted key" >&2
+set +e
+tpkg update -f > "${work}/untrusted.log" 2>&1
+echo "pkg update rc=$?"
+set -e
+cat "${work}/untrusted.log"
+# pkg reports "Invalid signature" (libpkg/pkg_repo.c) and "signature
+# verification failure" (libpkg/pkgsign_ossl.c).
+if ! grep -Eqi 'invalid signature|signature verification fail' "${work}/untrusted.log"; then
+    echo "FAIL freebsd: pkg update gave no signature error with an untrusted key" >&2
     exit 1
 fi
-cat "${work}/untrusted.log"
-# pkg reports "Invalid signature" (libpkg/pkg_repo.c) or "signature
-# verification failure" (libpkg/pkgsign_ossl.c), depending on its version.
-if ! grep -Eqi 'invalid signature|signature verification fail' "${work}/untrusted.log"; then
-    echo "FAIL freebsd: pkg update failed for a reason other than the signature" >&2
+tpkg rquery -U -r packages '%n-%v' packages-test > "${work}/untrusted-query.log" 2>&1 || true
+cat "${work}/untrusted-query.log"
+if grep -qx 'packages-test-1.0.1' "${work}/untrusted-query.log"; then
+    echo "FAIL freebsd: the catalogue signed by an untrusted key is still usable" >&2
     exit 1
 fi
 openssl rsa -in "${PKG_KEY_FILE}" -pubout -out "${PKG_PUBKEY}" 2> /dev/null
 tpkg update -f
+tpkg rquery -U -r packages '%n-%v' packages-test > "${work}/trusted-query.log" 2>&1 || true
+cat "${work}/trusted-query.log"
+if ! grep -qx 'packages-test-1.0.1' "${work}/trusted-query.log"; then
+    echo "FAIL freebsd: the catalogue is not usable again with the right key" >&2
+    exit 1
+fi
 echo "PASS freebsd: pkg refused the catalogue with an untrusted key and took it back with the right one"
 
 echo "FREEBSD REPOSITORY TEST PASS"
