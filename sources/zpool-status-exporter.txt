@@ -3,3 +3,5 @@
 v1.2.0 v1.2.0-rc.1 zpool-status-exporter-1.2.0-1.x86_64.rpm e69fd00bd976c1aaf2dd684abdddd67e8b2ce6db8c7abb4e1d926809670d5d3c
 v1.2.1 v1.2.1-rc.2 zpool-status-exporter-1.2.1-1.x86_64.rpm 061645cc93df50f05d6ebaa7e6f557a41765b835dd11c2f56c6bce05d6857428
 v1.2.1 v1.2.1-rc.2 zpool-status-exporter-1.2.1.pkg 4d74f25eb28ab5b12b45862922033795384c70bd800e0ee9cd9a756f6cd97eeb
+v1.3.1 v1.3.1-rc.1 zpool-status-exporter-1.3.1-1.x86_64.rpm 9459667724686f7af2c748c366645178ef3ec7ec43c743dc6600856e09549d1f
+v1.3.1 v1.3.1-rc.1 zpool-status-exporter-1.3.1.pkg ebaa720514bf67b88f337aafded0d0e04172fffef20fdc88e7d3dc44e74d1df2
