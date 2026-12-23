@@ -1,4 +1,4 @@
-# Virtual environment for the checks (see the README's Contributing section)
+# Virtual environment for the checks (see CONTRIBUTING.md)
 .venv/
 
 # Build output

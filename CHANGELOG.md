@@ -1,6 +1,8 @@
 # Changelog
 
 - 2026-12-23
+  - The README is shorter. The checks, continuous integration (CI) jobs, secrets, and tool versions are in `CONTRIBUTING.md`, and how releases arrive, their retention, the site layout, and adding a project are in `docs/publishing.md`. Found internally from backlog item 847.
+  - The README shows a license badge. Found internally from backlog item 847.
   - The README says that zpool-status-exporter is served for apt too, and for dnf and apt on arm64, since its release 1.5.0, and names its settings file on Debian and Ubuntu. Found internally from backlog item 845.
 - 2026-12-17
   - A signed FreeBSD pkg repository for FreeBSD 15 on amd64 joins the site (`freebsd/${ABI}`, set up with `packages.conf`), so `pkg install findbig` and `pkg install zpool-status-exporter` work and `pkg upgrade` offers each new release. The `Deploy` workflow builds the catalogue in a FreeBSD 15.1 virtual machine and signs it with the apk RSA key (`APK_SIGNING_KEY`), and the lists add the `.pkg` of findbig v0.7.0 and zpool-status-exporter v1.2.1. The build refuses a package for another ABI and a second package of one name or origin, since pkg keeps one package of each origin from a repository. Found internally from backlog item 782.
