@@ -8,7 +8,7 @@ Signed apt, dnf, apk, and FreeBSD pkg repositories for this account's tools, ser
 | Package | Installs | Source |
 |---|---|---|
 | `findbig` | the command `findbig`, which lists the largest files and directories under a directory, and its manual page (`man findbig`) | [py-findbig](https://github.com/cdf-eagles/py-findbig) |
-| `zpool-status-exporter` | the Prometheus exporter for ZFS `zpool-status-exporter`, its systemd unit, its settings file `/etc/sysconfig/zpool-status-exporter`, and its manual page (`man 8 zpool-status-exporter`); served for dnf on x86_64 and for FreeBSD 15 on amd64 only | [zpool-status-exporter](https://github.com/cdf-eagles/zpool-status-exporter) |
+| `zpool-status-exporter` | the Prometheus exporter for ZFS `zpool-status-exporter`, its systemd units, its settings file (`/etc/default/zpool-status-exporter` on Debian and Ubuntu, `/etc/sysconfig/zpool-status-exporter` with dnf), and its manual page (`man 8 zpool-status-exporter`); served for apt and dnf on x86_64 and arm64 and for FreeBSD 15 on amd64, not for Alpine Linux | [zpool-status-exporter](https://github.com/cdf-eagles/zpool-status-exporter) |
 
 ## Installation
 
