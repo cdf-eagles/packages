@@ -1,0 +1,61 @@
+# Contributing
+
+Pull requests are squash merged into `main`, which accepts only signed commits. Name branches `<type>/<short-description>`, with type `feat`, `fix`, `chore`, `docs`, or `ci`.
+
+## Checks
+
+The pre-push hook needs gitleaks (`brew install gitleaks`).
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r ci/requirements.txt
+export PATH="$PWD/.venv/bin:$PATH"
+pre-commit install
+pre-commit run --all-files
+yamllint --strict .
+```
+
+## Tests
+
+Run each from the repository root with `sh`. The script headers list what they prove.
+
+| Script | Needs |
+|---|---|
+| `scripts/test-select-release-files.sh` | `sh` and `awk` |
+| `scripts/test-repository.sh` | Linux with Docker, nFPM, GnuPG, OpenSSL, Python 3, `apt-ftparchive`, and `createrepo_c` |
+| `scripts/test-freebsd-repository.sh` | Root on a **throwaway** FreeBSD 15 amd64 host, because it installs packages |
+
+Behind a proxy, `test-repository.sh` reads `DOCKER_RUN_ARGS` (extra `docker run` arguments) and `TEST_SETUP_SCRIPT` (a script run as root in each container before the test).
+
+## Continuous integration
+
+The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on pull requests to `main`, pushes to `main`, weekly, and by hand. Every job but Tool drift must pass before a merge.
+
+| Job | Does |
+|---|---|
+| Lint | yamllint, the pre-commit hooks, and `test-select-release-files.sh` |
+| Secret scan | gitleaks over the full history |
+| Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.1: installs, upgrades, and refuses wrong architectures and untrusted keys |
+| Snyk | Fails on a high or critical issue in `ci/requirements.txt`, a scan error, or a missing `SNYK_TOKEN` |
+| Tool drift | Weekly; opens an issue when gitleaks, nFPM, or the Snyk command-line tool is behind its latest release |
+
+[Publishing](docs/publishing.md#how-releases-arrive) describes the `Deploy` workflow.
+
+### Tool versions
+
+| Tools | Pinned in | Updated by |
+|---|---|---|
+| Python tools | `ci/requirements.txt` | Dependabot |
+| Pre-commit hooks | `.pre-commit-config.yaml` | Dependabot |
+| Actions | `.github/workflows/` | Dependabot |
+| Container images | `images/` and `test/images/` | Dependabot |
+| gitleaks, nFPM, and the Snyk command-line tool | `.github/workflows/ci.yaml`, each with a checksum | Hand |
+| FreeBSD | `release:` in `ci.yaml` and `deploy.yaml` | Hand |
+
+### Secrets
+
+| Secret | Holds |
+|---|---|
+| `SNYK_TOKEN` | The Snyk token; set as both an Actions and a Dependabot secret, because Dependabot's pull requests cannot read Actions secrets |
+| `PACKAGES_SIGNING_KEY` | The OpenPGP key that matches `keys/packages-signing.asc` |
+| `APK_SIGNING_KEY` | The Rivest-Shamir-Adleman (RSA) key that matches `keys/py-findbig.rsa.pub`; signs the apk indexes and the FreeBSD catalog |
