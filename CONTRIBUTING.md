@@ -4,8 +4,6 @@ Pull requests are squash merged into `main`, which accepts only signed commits. 
 
 ## Checks
 
-The pre-push hook needs gitleaks (`brew install gitleaks`).
-
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r ci/requirements.txt
