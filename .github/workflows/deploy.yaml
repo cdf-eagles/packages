@@ -28,7 +28,7 @@ env:
 jobs:
   build:
     name: Build the repositories
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -145,7 +145,7 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     if: needs.build.outputs.files != '0'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       pages: write
