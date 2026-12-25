@@ -5,6 +5,7 @@ Pull requests are squash merged into `main`, which accepts only signed commits. 
 ## Checks
 
 ```sh
+export PIP_UPLOADED_PRIOR_TO=P7D
 python3 -m venv .venv
 .venv/bin/pip install -r ci/requirements.txt
 export PATH="$PWD/.venv/bin:$PATH"
@@ -35,7 +36,7 @@ The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on p
 | Secret scan | gitleaks over the full history |
 | Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.1: installs, upgrades, and refuses wrong architectures and untrusted keys |
 | Snyk | Fails on a high or critical issue in `ci/requirements.txt`, a scan error, or a missing `SNYK_TOKEN` |
-| Tool drift | Weekly; opens an issue when gitleaks, nFPM, or the Snyk command-line tool is behind its latest release |
+| Tool drift | Weekly; opens an issue when gitleaks, nFPM, Python, or the Snyk command-line tool is behind its latest release |
 
 [Publishing](docs/publishing.md#how-releases-arrive) describes the `Deploy` workflow.
 
@@ -47,8 +48,19 @@ The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on p
 | Pre-commit hooks | `.pre-commit-config.yaml` | Dependabot |
 | Actions | `.github/workflows/` | Dependabot |
 | Container images | `images/` and `test/images/` | Dependabot |
-| gitleaks, nFPM, and the Snyk command-line tool | `.github/workflows/ci.yaml`, each with a checksum | Hand |
+| gitleaks, nFPM, the Snyk command-line tool, and Python | `.github/workflows/ci.yaml`, all but Python with a checksum | Hand |
 | FreeBSD | `release:` in `ci.yaml` and `deploy.yaml` | Hand |
+
+### Package cooldown
+
+CI installs no Python package released less than seven days ago
+(`PIP_UPLOADED_PRIOR_TO` in `ci.yaml`), and Dependabot's version updates wait the
+same seven days.
+
+Its security updates do not wait, so CI fails on one for a Python package until
+the release is seven days old. To merge it sooner, push a commit to its branch
+that sets `PIP_UPLOADED_PRIOR_TO` to `P0D` in `ci.yaml`, and restore `P7D` once
+the release is seven days old.
 
 ### Secrets
 
