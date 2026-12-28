@@ -34,7 +34,7 @@ The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on p
 |---|---|
 | Lint | yamllint, the pre-commit hooks, and `test-select-release-files.sh` |
 | Secret scan | gitleaks over the full history |
-| Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.1: installs, upgrades, and refuses wrong architectures and untrusted keys |
+| Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.2: installs, upgrades, and refuses wrong architectures and untrusted keys |
 | Snyk | Fails on a high or critical issue in `ci/requirements.txt`, a scan error, or a missing `SNYK_TOKEN` |
 | Tool drift | Weekly; opens an issue when gitleaks, nFPM, Python, or the Snyk command-line tool is behind its latest release |
 
