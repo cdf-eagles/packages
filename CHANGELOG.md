@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-30
+  - The workflow files are checked by arbitre v3.2.0, a maintained fork of actionlint, instead of actionlint, because actionlint has had no commit since April 2026. The checks stay the same, plus about 15 that only arbitre has. arbitre knows the Ubuntu 26.04 runner labels, so `.github/actionlint.yaml` is removed. Until 2027-01-03, the job's hooks step accepts Python packages uploaded before 2026-12-27, because this release is less than seven days old. Found internally from backlog item 345.
 - 2026-12-28
   - The `Repository` job tests, and the `Deploy` workflow builds, the FreeBSD catalog on FreeBSD 15.2 instead of 15.1. The virtual machine action moves from v1.6.0 to v1.6.1, the first version with a FreeBSD 15.2 image. The packages and the catalog still install on FreeBSD 15.1. Found internally from backlog item 870.
 - 2026-12-25
