@@ -8,8 +8,8 @@
 # Environment:
 #   SIGNING_FPR   fingerprint of the OpenPGP key in GNUPGHOME that signs the
 #                 apt Release and the dnf repomd.xml
-#   APK_KEY_FILE  RSA private key (PEM) that signs each APKINDEX.tar.gz; the
-#                 signature is named after the file, so it must be
+#   APK_KEY_FILE  RSA private key (PEM) that signs each APKINDEX.tar.gz over
+#                 SHA-256; the signature is named after the file, so it must be
 #                 <key name>.rsa, matching the public key the clients trust
 #   SITE_URL      address the site is served from, written into the client
 #                 configuration files
@@ -142,7 +142,7 @@ docker run --rm ${DOCKER_RUN_ARGS:-} --user "$(id -u):$(id -g)" \
             else
                 apk index --output APKINDEX.tar.gz
             fi
-            abuild-sign -q -k "${KEY}" APKINDEX.tar.gz
+            abuild-sign -q -t RSA256 -k "${KEY}" APKINDEX.tar.gz
         done'
 
 # Client files: the keys and the repository definitions.
