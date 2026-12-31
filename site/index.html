@@ -8,7 +8,7 @@
 <h1>packages</h1>
 <p>Signed apt, dnf, apk, and FreeBSD pkg repositories for this account's tools. Setup for Debian and Ubuntu, Red Hat Enterprise Linux (RHEL) and its rebuilds, Fedora, Alpine Linux, and FreeBSD 15 is in the <a href="https://github.com/cdf-eagles/packages#installation">README</a>.</p>
 <ul>
-<li><a href="packages-signing.asc">packages-signing.asc</a>: OpenPGP key that signs the apt and dnf repositories and the .rpm packages, fingerprint CFB4 69E9 9EB8 7CAA 961E BF13 9241 DF59 F784 6543</li>
+<li><a href="packages-signing.asc">packages-signing.asc</a>: OpenPGP keys. The Rivest-Shamir-Adleman (RSA) key, fingerprint 9A4F E0F3 A2CE 90CC 49D9 0F58 572D ECC9 064F 2974, signs the apt and dnf repositories and every new .rpm package. The Ed25519 key that it replaces, fingerprint CFB4 69E9 9EB8 7CAA 961E BF13 9241 DF59 F784 6543, signs the apt repository until 2027-06-30 and signed the earlier .rpm packages.</li>
 <li><a href="py-findbig.rsa.pub">py-findbig.rsa.pub</a>: RSA key that signs the apk indexes and packages and the FreeBSD catalogue</li>
 <li><a href="packages.sources">packages.sources</a>: apt source</li>
 <li><a href="packages.repo">packages.repo</a>: dnf repository</li>
