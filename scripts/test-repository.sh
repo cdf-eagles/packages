@@ -5,9 +5,9 @@
 # for the host's architecture (.deb and .rpm only), serve the repositories
 # over HTTP, install the first version on each distribution with its
 # package manager, publish the second, and check that the package manager
-# upgrades to it. Finally check that the build refuses an .apk built for
-# one architecture and that apt refuses the repository when it trusts a
-# different key.
+# upgrades to it. Check that each apk index is signed over SHA-256 only.
+# Finally check that the build refuses an .apk built for one architecture
+# and that apt refuses the repository when it trusts a different key.
 #
 # Usage: test-repository.sh
 #
@@ -146,6 +146,19 @@ check_versions() {
 
 build_packages 1.0.0
 sh scripts/build-repository.sh "${work}/in" "${work}/site"
+
+# apk names a SHA-256 signature .SIGN.RSA256.<key> and a SHA-1 one
+# .SIGN.RSA.<key>.
+echo "== build: sign the apk indexes over SHA-256"
+for arch in x86_64 aarch64; do
+    signatures=$(tar --ignore-zeros -tzf "${work}/site/alpine/${arch}/APKINDEX.tar.gz" \
+        | grep '^\.SIGN\.' || true)
+    if [ "${signatures}" != .SIGN.RSA256.packages-test.rsa.pub ]; then
+        echo "FAIL build: the ${arch} apk index holds the signatures '${signatures}'" >&2
+        exit 1
+    fi
+    echo "PASS build: the ${arch} apk index is signed over SHA-256"
+done
 
 python3 -m http.server "${port}" --bind 127.0.0.1 --directory "${work}/site" \
     > "${work}/http.log" 2>&1 &

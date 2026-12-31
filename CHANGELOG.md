@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-31
+  - The apk indexes are signed over Secure Hash Algorithm 256 (SHA-256) instead of SHA-1, which the National Institute of Standards and Technology (NIST) no longer allows for signatures. The key is the same, so Alpine Linux hosts need no change. The repository test fails when an index holds any other signature. The `.apk` files themselves are still signed over SHA-1, by nFPM. Found internally from backlog item 918.
 - 2026-12-30
   - The workflow files are checked by arbitre v3.2.0, a maintained fork of actionlint, instead of actionlint, because actionlint has had no commit since April 2026. The checks stay the same, plus about 15 that only arbitre has. arbitre knows the Ubuntu 26.04 runner labels, so `.github/actionlint.yaml` is removed. Until 2027-01-03, the job's hooks step accepts Python packages uploaded before 2026-12-27, because this release is less than seven days old. Found internally from backlog item 345.
 - 2026-12-28

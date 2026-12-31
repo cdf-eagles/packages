@@ -8,7 +8,7 @@ This repository lists package files by checksum. The files themselves stay on ea
 2. Continuous integration (CI) runs, and the pull request is merged by hand.
 3. The `Deploy` workflow (`.github/workflows/deploy.yaml`) runs on every push to `main`, weekly, and by hand:
    1. `scripts/fetch-release-files.sh` downloads the files within the [retention](#retention). It checks each against its Secure Hash Algorithm (SHA-256) checksum, and its build provenance attestation against the project's release workflow and release candidate tag.
-   2. `scripts/build-repository.sh` builds and signs the apt, dnf, and apk repositories.
+   2. `scripts/build-repository.sh` builds and signs the apt, dnf, and apk repositories. The apk indexes are signed over SHA-256.
    3. `scripts/build-freebsd-repository.sh` builds and signs the FreeBSD catalog in a FreeBSD 15.2 virtual machine.
    4. The site is deployed to GitHub Pages.
 
