@@ -1,5 +1,8 @@
 # Changelog
 
+- 2027-01-02
+  - Every pull request is scanned with open-source tools: Opengrep for source code, OSV-Scanner for dependencies, and Trivy for Dockerfiles. They need no account, so no test limit can stop them. `CONTRIBUTING.md` links to what fails and how to accept a finding. Found internally from backlog item 933.
+  - The Snyk job runs weekly and by hand, no longer on every pull request and push. An issue opens when the weekly Snyk job or security scan fails. Found internally from backlog item 933.
 - 2026-12-31
   - A new OpenPGP key, Rivest-Shamir-Adleman (RSA) with 4096 bits, signs the apt and dnf repositories instead of the Ed25519 key, which the National Institute of Standards and Technology (NIST) disallows for new signatures after 2027. No supported distribution accepts a post-quantum signature yet. Until 2027-06-30 the Ed25519 key signs the apt index too, so apt hosts have until then to fetch `packages-signing.asc` again; dnf hosts are asked to import the new key at their next upgrade. `Deploy` needs the new secret `PACKAGES_OLD_SIGNING_KEY`. Found internally from backlog item 917.
   - The repository test crosses the key change: each distribution installs with only the old key and upgrades to a version signed with the new one. It fails when the apt index lacks either signature or the dnf index has more than one. Found internally from backlog item 917.
