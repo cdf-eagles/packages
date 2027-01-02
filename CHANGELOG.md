@@ -1,5 +1,16 @@
 # Changelog
 
+- 2027-01-02
+  - Every pull request is scanned with open-source tools: Opengrep for source code, OSV-Scanner for dependencies, and Trivy for Dockerfiles. They need no account, so no test limit can stop them. `CONTRIBUTING.md` links to what fails and how to accept a finding. Found internally from backlog item 933.
+  - The Snyk job runs weekly and by hand, no longer on every pull request and push. An issue opens when the weekly Snyk job or security scan fails. Found internally from backlog item 933.
+- 2026-12-31
+  - A new OpenPGP key, Rivest-Shamir-Adleman (RSA) with 4096 bits, signs the apt and dnf repositories instead of the Ed25519 key, which the National Institute of Standards and Technology (NIST) disallows for new signatures after 2027. No supported distribution accepts a post-quantum signature yet. Until 2027-06-30 the Ed25519 key signs the apt index too, so apt hosts have until then to fetch `packages-signing.asc` again; dnf hosts are asked to import the new key at their next upgrade. `Deploy` needs the new secret `PACKAGES_OLD_SIGNING_KEY`. Found internally from backlog item 917.
+  - The repository test crosses the key change: each distribution installs with only the old key and upgrades to a version signed with the new one. It fails when the apt index lacks either signature or the dnf index has more than one. Found internally from backlog item 917.
+  - The apk indexes are signed over Secure Hash Algorithm 256 (SHA-256) instead of SHA-1, which NIST no longer allows for signatures. The key is the same, so Alpine Linux hosts need no change. The repository test fails when an index holds any other signature. The `.apk` files themselves are still signed over SHA-1, by nFPM. Found internally from backlog item 918.
+- 2026-12-30
+  - The workflow files are checked by arbitre v3.2.0, a maintained fork of actionlint, instead of actionlint, because actionlint has had no commit since April 2026. The checks stay the same, plus about 15 that only arbitre has. arbitre knows the Ubuntu 26.04 runner labels, so `.github/actionlint.yaml` is removed. Until 2027-01-03, the job's hooks step accepts Python packages uploaded before 2026-12-27, because this release is less than seven days old. Found internally from backlog item 345.
+- 2026-12-28
+  - The `Repository` job tests, and the `Deploy` workflow builds, the FreeBSD catalog on FreeBSD 15.2 instead of 15.1. The virtual machine action moves from v1.6.0 to v1.6.1, the first version with a FreeBSD 15.2 image. The packages and the catalog still install on FreeBSD 15.1. Found internally from backlog item 870.
 - 2026-12-25
   - Every job runs on GitHub's Ubuntu 26.04 image instead of Ubuntu 24.04, and the Tool drift call moves to v1.1.3, which does too. `.github/actionlint.yaml` declares the `ubuntu-26.04` label, which actionlint v1.7.12 does not know yet. Found internally from backlog item 664.
   - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. Dependabot's version updates wait the same seven days, and `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.

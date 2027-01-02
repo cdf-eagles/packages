@@ -28,14 +28,16 @@ Behind a proxy, `test-repository.sh` reads `DOCKER_RUN_ARGS` (extra `docker run`
 
 ## Continuous integration
 
-The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on pull requests to `main`, pushes to `main`, weekly, and by hand. Every job but Tool drift must pass before a merge.
+The continuous integration (CI) workflow, `.github/workflows/ci.yaml`, runs on pull requests to `main`, pushes to `main`, weekly, and by hand. Lint, Secret scan, Repository, and Security scan must pass before a merge.
 
 | Job | Does |
 |---|---|
 | Lint | yamllint, the pre-commit hooks, and `test-select-release-files.sh` |
 | Secret scan | gitleaks over the full history |
-| Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.1: installs, upgrades, and refuses wrong architectures and untrusted keys |
-| Snyk | Fails on a high or critical issue in `ci/requirements.txt`, a scan error, or a missing `SNYK_TOKEN` |
+| Repository | `test-repository.sh` on Debian 13, Ubuntu 26.04, AlmaLinux 9 and 10, and Alpine Linux 3.24, then `test-freebsd-repository.sh` on FreeBSD 15.2: installs, upgrades across a change of the OpenPGP key, and refuses wrong architectures and untrusted keys |
+| Security scan | Scans the source code, the dependencies, and any Dockerfiles with open-source scanners. [Security scan](https://github.com/cdf-eagles/.github/blob/main/docs/security-scan.md) says what fails and how to accept a finding |
+| Snyk | Weekly and by hand; fails on a high or critical issue in `ci/requirements.txt`, a scan error, or a missing `SNYK_TOKEN` |
+| Weekly report | Weekly; opens an issue when the security scan or Snyk fails |
 | Tool drift | Weekly; opens an issue when gitleaks, nFPM, Python, or the Snyk command-line tool is behind its latest release |
 
 [Publishing](docs/publishing.md#how-releases-arrive) describes the `Deploy` workflow.
@@ -66,6 +68,7 @@ the release is seven days old.
 
 | Secret | Holds |
 |---|---|
-| `SNYK_TOKEN` | The Snyk token; set as both an Actions and a Dependabot secret, because Dependabot's pull requests cannot read Actions secrets |
+| `SNYK_TOKEN` | The Snyk token |
 | `PACKAGES_SIGNING_KEY` | The OpenPGP key that matches `keys/packages-signing.asc` |
+| `PACKAGES_OLD_SIGNING_KEY` | The OpenPGP key that it replaces, which matches `keys/packages-signing-old.asc`; needed until 2027-06-30 |
 | `APK_SIGNING_KEY` | The Rivest-Shamir-Adleman (RSA) key that matches `keys/py-findbig.rsa.pub`; signs the apk indexes and the FreeBSD catalog |

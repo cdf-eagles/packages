@@ -8,8 +8,11 @@
 # Environment:
 #   SIGNING_FPR   fingerprint of the OpenPGP key in GNUPGHOME that signs the
 #                 apt Release and the dnf repomd.xml
-#   APK_KEY_FILE  RSA private key (PEM) that signs each APKINDEX.tar.gz; the
-#                 signature is named after the file, so it must be
+#   OLD_SIGNING_FPR  optional fingerprint of the key that SIGNING_FPR
+#                 replaces; it signs the apt Release too, and its public key
+#                 is published after the new one
+#   APK_KEY_FILE  RSA private key (PEM) that signs each APKINDEX.tar.gz over
+#                 SHA-256; the signature is named after the file, so it must be
 #                 <key name>.rsa, matching the public key the clients trust
 #   SITE_URL      address the site is served from, written into the client
 #                 configuration files
@@ -41,6 +44,7 @@ case ${APK_KEY_FILE} in
         ;;
 esac
 
+old_fpr=${OLD_SIGNING_FPR:-}
 apk_key_name=$(basename "${APK_KEY_FILE}")
 apk_arches="x86_64 aarch64"
 deb_arches="amd64 arm64"
@@ -50,6 +54,7 @@ mkdir -p "${site}"
 
 # apt: one suite, stable, with one component, main. Each binary-<arch>
 # index lists the architecture-independent packages too, as Debian's do.
+# apt accepts a Release that any one trusted key signed.
 mkdir -p "${site}/deb/pool/main"
 for f in "${input}"/*.deb; do
     [ -e "${f}" ] || continue
@@ -72,14 +77,19 @@ done
         -o APT::FTPArchive::Release::Components=main \
         release dists/stable > Release.tmp
     mv Release.tmp dists/stable/Release
-    gpg --batch --yes --local-user "${SIGNING_FPR}" --digest-algo SHA512 \
+    set -- --local-user "${SIGNING_FPR}"
+    if [ -n "${old_fpr}" ]; then
+        set -- "$@" --local-user "${old_fpr}"
+    fi
+    gpg --batch --yes "$@" --digest-algo SHA512 \
         --clearsign --output dists/stable/InRelease dists/stable/Release
-    gpg --batch --yes --local-user "${SIGNING_FPR}" --digest-algo SHA512 \
+    gpg --batch --yes "$@" --digest-algo SHA512 \
         --armor --detach-sign --output dists/stable/Release.gpg dists/stable/Release
 )
 
 # dnf: one repository for every architecture; dnf picks the packages that
-# match the host. gzip metadata for older dnf.
+# match the host. gzip metadata for older dnf. The new key signs alone:
+# dnf on RHEL 10 and Fedora refuses a repomd.xml.asc with two signatures.
 mkdir -p "${site}/rpm"
 for f in "${input}"/*.rpm; do
     [ -e "${f}" ] || continue
@@ -142,11 +152,15 @@ docker run --rm ${DOCKER_RUN_ARGS:-} --user "$(id -u):$(id -g)" \
             else
                 apk index --output APKINDEX.tar.gz
             fi
-            abuild-sign -q -k "${KEY}" APKINDEX.tar.gz
+            abuild-sign -q -t RSA256 -k "${KEY}" APKINDEX.tar.gz
         done'
 
-# Client files: the keys and the repository definitions.
+# Client files: the keys and the repository definitions. The new key comes
+# first: dnf on Fedora fails to import it from behind a key it already has.
 gpg --armor --export "${SIGNING_FPR}" > "${site}/packages-signing.asc"
+if [ -n "${old_fpr}" ]; then
+    gpg --armor --export "${old_fpr}" >> "${site}/packages-signing.asc"
+fi
 cp "${keys}/${apk_key_name}.pub" "${site}/${apk_key_name}.pub"
 cat > "${site}/packages.sources" <<SOURCES
 Types: deb
