@@ -5,9 +5,13 @@
 # for the host's architecture (.deb and .rpm only), serve the repositories
 # over HTTP, install the first version on each distribution with its
 # package manager, publish the second, and check that the package manager
-# upgrades to it. Finally check that the build refuses an .apk built for
-# one architecture and that apt refuses the repository when it trusts a
-# different key.
+# upgrades to it. The first version is signed with an Ed25519 key and the
+# second with the RSA key that replaces it, so each upgrade also crosses the
+# key change with a client that trusts only the old key. Check that apt also
+# accepts the new key alone, that the apt index carries both signatures and
+# the dnf index one, and that each apk index is signed over SHA-256 only.
+# Finally check that the build refuses an .apk built for one architecture
+# and that apt refuses the repository when it trusts a different key.
 #
 # Usage: test-repository.sh
 #
@@ -38,16 +42,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Throwaway keys of the same kinds the deploy uses: OpenPGP Ed25519 for apt
-# and dnf, RSA for apk.
+# Throwaway keys of the same kinds the deploy uses: OpenPGP RSA 4096 for apt
+# and dnf, the OpenPGP Ed25519 key it replaces, and RSA for apk.
 GNUPGHOME="${work}/gnupg"
 export GNUPGHOME
 mkdir -m 0700 "${GNUPGHOME}"
-gpg --quiet --batch --passphrase '' --quick-generate-key \
-    "packages test key <noreply@github.com>" ed25519 sign 1d
-SIGNING_FPR=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-export SIGNING_FPR
-gpg --quiet --batch --armor --export-secret-keys "${SIGNING_FPR}" > "${work}/signing.asc"
+# make_key NAME ALGORITHM: print the new key's fingerprint and write its
+# secret half to NAME.asc.
+make_key() {
+    gpg --quiet --batch --passphrase '' --quick-generate-key \
+        "$1 <noreply@github.com>" "$2" sign 1d
+    gpg --quiet --batch --armor --export-secret-keys "$1" > "${work}/$1.asc"
+    gpg --list-keys --with-colons "$1" | awk -F: '/^fpr/ { print $10; exit }'
+}
+old_fpr=$(make_key old-test-key ed25519)
+new_fpr=$(make_key new-test-key rsa4096)
 openssl genrsa -out "${work}/packages-test.rsa" 2048 2> /dev/null
 APK_KEY_FILE="${work}/packages-test.rsa"
 SITE_URL=${url}
@@ -62,8 +71,10 @@ case $(uname -m) in
         ;;
 esac
 
+# build_packages VERSION KEY: KEY names the key that signs the .rpm files.
 build_packages() {
     version=$1
+    rpm_key="${work}/$2.asc"
     stage="${work}/stage-${version}"
     mkdir -p "${stage}" "${work}/in"
     printf '#!/usr/bin/env python3\nprint("packages-test v%s")\n' "${version}" > "${stage}/packages-test"
@@ -84,7 +95,7 @@ contents:
       mode: 0755
 rpm:
   signature:
-    key_file: ${work}/signing.asc
+    key_file: ${rpm_key}
 apk:
   signature:
     key_file: ${APK_KEY_FILE}
@@ -111,7 +122,7 @@ contents:
       mode: 0755
 rpm:
   signature:
-    key_file: ${work}/signing.asc
+    key_file: ${rpm_key}
 NFPM
     for packager in deb rpm; do
         nfpm package --packager "${packager}" --config "${stage}/nfpm-native.yaml" \
@@ -144,8 +155,23 @@ check_versions() {
     esac
 }
 
-build_packages 1.0.0
+build_packages 1.0.0 old-test-key
+SIGNING_FPR=${old_fpr}
+export SIGNING_FPR
 sh scripts/build-repository.sh "${work}/in" "${work}/site"
+
+# apk names a SHA-256 signature .SIGN.RSA256.<key> and a SHA-1 one
+# .SIGN.RSA.<key>.
+echo "== build: sign the apk indexes over SHA-256"
+for arch in x86_64 aarch64; do
+    signatures=$(tar --ignore-zeros -tzf "${work}/site/alpine/${arch}/APKINDEX.tar.gz" \
+        | grep '^\.SIGN\.' || true)
+    if [ "${signatures}" != .SIGN.RSA256.packages-test.rsa.pub ]; then
+        echo "FAIL build: the ${arch} apk index holds the signatures '${signatures}'" >&2
+        exit 1
+    fi
+    echo "PASS build: the ${arch} apk index is signed over SHA-256"
+done
 
 python3 -m http.server "${port}" --bind 127.0.0.1 --directory "${work}/site" \
     > "${work}/http.log" 2>&1 &
@@ -188,8 +214,33 @@ for d in ${distributions}; do
     check_versions "${d}" 1.0.0
 done
 
-build_packages 1.0.1
+build_packages 1.0.1 new-test-key
+SIGNING_FPR=${new_fpr}
+OLD_SIGNING_FPR=${old_fpr}
+export OLD_SIGNING_FPR
 sh scripts/build-repository.sh "${work}/in" "${work}/site"
+
+# check_signers FINGERPRINTS SIGNATURE [SIGNED-FILE]: the signature file holds
+# one good signature of each key, in any order, and no other.
+check_signers() {
+    want=$(printf '%s\n' "$1" | xargs -n 1 | sort | xargs)
+    shift
+    name=${1#"${work}/site/"}
+    signers=$(gpg --batch --status-fd 1 --verify "$@" 2> /dev/null \
+        | awk '$2 == "VALIDSIG" { print $3 }' | sort | xargs)
+    if [ "${signers}" != "${want}" ]; then
+        echo "FAIL build: ${name} is signed by '${signers}', not '${want}'" >&2
+        exit 1
+    fi
+    echo "PASS build: ${name} is signed by ${want}"
+}
+
+echo "== build: sign with both keys for apt and with the new key for dnf"
+apt_dir="${work}/site/deb/dists/stable"
+dnf_dir="${work}/site/rpm/repodata"
+check_signers "${old_fpr} ${new_fpr}" "${apt_dir}/InRelease"
+check_signers "${old_fpr} ${new_fpr}" "${apt_dir}/Release.gpg" "${apt_dir}/Release"
+check_signers "${new_fpr}" "${dnf_dir}/repomd.xml.asc" "${dnf_dir}/repomd.xml"
 
 for d in ${distributions}; do
     echo "== ${d}: upgrade to 1.0.1"
@@ -220,6 +271,12 @@ if ! grep -q "only noarch .apk files are supported" "${work}/apk-arch.log"; then
     exit 1
 fi
 echo "PASS build: refused an .apk built for x86_64"
+
+echo "== debian: accept the repository with the new key alone"
+gpg --batch --armor --export "${new_fpr}" > "${work}/new.asc"
+docker cp "${work}/new.asc" packages-test-debian:/etc/apt/keyrings/packages-signing.asc
+as_root debian 'rm -rf /var/lib/apt/lists/* && apt-get update -o APT::Update::Error-Mode=any'
+echo "PASS debian: apt accepted the repository with the new key alone"
 
 echo "== debian: refuse a repository signed by an untrusted key"
 gpg --quiet --batch --passphrase '' --quick-generate-key \

@@ -8,11 +8,11 @@ This repository lists package files by checksum. The files themselves stay on ea
 2. Continuous integration (CI) runs, and the pull request is merged by hand.
 3. The `Deploy` workflow (`.github/workflows/deploy.yaml`) runs on every push to `main`, weekly, and by hand:
    1. `scripts/fetch-release-files.sh` downloads the files within the [retention](#retention). It checks each against its Secure Hash Algorithm (SHA-256) checksum, and its build provenance attestation against the project's release workflow and release candidate tag.
-   2. `scripts/build-repository.sh` builds and signs the apt, dnf, and apk repositories.
+   2. `scripts/build-repository.sh` builds and signs the apt, dnf, and apk repositories. The apk indexes are signed over SHA-256. Until 2027-06-30 the apt index carries a second signature, by the [old OpenPGP key](#replacing-the-openpgp-key).
    3. `scripts/build-freebsd-repository.sh` builds and signs the FreeBSD catalog in a FreeBSD 15.2 virtual machine.
    4. The site is deployed to GitHub Pages.
 
-`Deploy` refuses to sign with a secret key that does not match the public key in `keys/`. With no files listed, it deploys nothing.
+`Deploy` refuses to sign with a secret key that does not match its public key in `keys/`. With no files listed, it deploys nothing.
 
 ## Retention
 
@@ -20,6 +20,17 @@ This repository lists package files by checksum. The files themselves stay on ea
 - The newest release of each project stays in each format, whatever its age.
 - The FreeBSD catalog holds only the newest `.pkg` of each project, because pkg reports an error for a second version.
 - The lists in `sources/` keep every release.
+
+## Replacing the OpenPGP key
+
+`build-repository.sh` signs with `SIGNING_FPR`, and with `OLD_SIGNING_FPR` too while a replaced key is still trusted by clients.
+
+| Client | During the overlap | Why |
+|---|---|---|
+| apt | The index carries both signatures | apt refuses an index that no trusted key signed, and never fetches a key by itself |
+| dnf | The index carries only the new key's signature | dnf on Red Hat Enterprise Linux (RHEL) 10 and Fedora refuses two, but it fetches the key file again and asks to import the new key |
+
+The published `packages-signing.asc` lists the new key first, because dnf on Fedora fails to import it from behind a key that it already has. The old public key stays in that file until the old key's last `.rpm` has left the site.
 
 ## Site layout
 

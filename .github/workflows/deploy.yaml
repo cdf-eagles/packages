@@ -59,28 +59,40 @@ jobs:
           files=$(tail -n 1 "${RUNNER_TEMP}/fetch.log")
           echo "files=${files}" >> "${GITHUB_OUTPUT}"
 
-      # The signing keys must match the public keys committed under keys/.
+      # The signing keys must match the public keys committed under keys/. The
+      # old OpenPGP key signs the apt index too until 2027-06-30.
       - name: Import the signing keys
         if: steps.fetch.outputs.files != '0'
         env:
           PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
+          PACKAGES_OLD_SIGNING_KEY: ${{ secrets.PACKAGES_OLD_SIGNING_KEY }}
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
         run: |
           set -euo pipefail
           umask 077
-          if [ -z "${PACKAGES_SIGNING_KEY}" ] || [ -z "${APK_SIGNING_KEY}" ]; then
-            echo "::error::PACKAGES_SIGNING_KEY or APK_SIGNING_KEY is not set"; exit 1
-          fi
+          for name in PACKAGES_SIGNING_KEY PACKAGES_OLD_SIGNING_KEY APK_SIGNING_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is not set"; exit 1
+            fi
+          done
           GNUPGHOME="${RUNNER_TEMP}/gnupg"
           export GNUPGHOME
           mkdir "${GNUPGHOME}"
-          printf '%s\n' "${PACKAGES_SIGNING_KEY}" | gpg --batch --quiet --import
-          ours=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-          theirs=$(gpg --show-keys --with-colons keys/packages-signing.asc | awk -F: '/^fpr/ { print $10; exit }')
-          if [ -z "${ours}" ] || [ "${ours}" != "${theirs}" ]; then
-            echo "::error::PACKAGES_SIGNING_KEY does not match keys/packages-signing.asc"; exit 1
-          fi
-          fpr=${ours}
+          # import_key SECRET PUBLIC-KEY-FILE: print the fingerprint they share.
+          import_key() {
+            local ours theirs
+            printf '%s\n' "${!1}" > "${RUNNER_TEMP}/secret.asc"
+            ours=$(gpg --show-keys --with-colons "${RUNNER_TEMP}/secret.asc" | awk -F: '$1 == "sec" { s = 1 } $1 == "fpr" && s { print $10; exit }')
+            theirs=$(gpg --show-keys --with-colons "$2" | awk -F: '$1 == "fpr" { print $10; exit }')
+            if [ -z "${ours}" ] || [ "${ours}" != "${theirs}" ]; then
+              echo "::error::$1 does not match $2" >&2; return 1
+            fi
+            gpg --batch --quiet --import "${RUNNER_TEMP}/secret.asc"
+            rm -f "${RUNNER_TEMP}/secret.asc"
+            echo "${ours}"
+          }
+          fpr=$(import_key PACKAGES_SIGNING_KEY keys/packages-signing.asc)
+          old_fpr=$(import_key PACKAGES_OLD_SIGNING_KEY keys/packages-signing-old.asc)
           mkdir "${RUNNER_TEMP}/apk"
           key="${RUNNER_TEMP}/apk/${APK_KEY_NAME}.rsa"
           printf '%s\n' "${APK_SIGNING_KEY}" > "${key}"
@@ -92,6 +104,7 @@ jobs:
           {
             echo "GNUPGHOME=${GNUPGHOME}"
             echo "SIGNING_FPR=${fpr}"
+            echo "OLD_SIGNING_FPR=${old_fpr}"
             echo "APK_KEY_FILE=${key}"
           } >> "${GITHUB_ENV}"
 
@@ -133,7 +146,7 @@ jobs:
 
       - name: Remove the signing keys
         if: always()
-        run: rm -rf "${RUNNER_TEMP}/gnupg" "${RUNNER_TEMP}/apk" .freebsd-key
+        run: rm -rf "${RUNNER_TEMP}/gnupg" "${RUNNER_TEMP}/secret.asc" "${RUNNER_TEMP}/apk" .freebsd-key
 
       - name: Upload the site
         if: steps.fetch.outputs.files != '0'

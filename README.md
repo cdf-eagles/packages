@@ -37,7 +37,7 @@ sudo curl -fsSLo /etc/yum.repos.d/packages.repo https://cdf-eagles.github.io/pac
 sudo dnf install findbig
 ```
 
-dnf asks once to import the signing key. Compare its fingerprint with the [published one](#keys) before accepting.
+dnf asks to import the signing keys. Compare each fingerprint with the [published ones](#keys) before accepting.
 
 ### Alpine Linux
 
@@ -64,10 +64,21 @@ FreeBSD's own repository stays enabled and provides the dependencies.
 
 | Key | Signs | Identity |
 |---|---|---|
-| `packages-signing.asc` (OpenPGP, Ed25519) | The apt and dnf repositories, and every `.rpm` | Fingerprint `CFB4 69E9 9EB8 7CAA 961E  BF13 9241 DF59 F784 6543`, expires 2028-11-21 |
-| `py-findbig.rsa.pub` (Rivest-Shamir-Adleman (RSA), 4096 bits) | The apk indexes, every `.apk`, and the FreeBSD catalog | The key py-findbig publishes with each release |
+| `packages-signing.asc` (OpenPGP, Rivest-Shamir-Adleman (RSA), 4096 bits) | The apt and dnf repositories, and every new `.rpm` | Fingerprint `9A4F E0F3 A2CE 90CC 49D9  0F58 572D ECC9 064F 2974`, expires 2032-12-31 |
+| `packages-signing-old.asc` (OpenPGP, Ed25519) | The apt repository until 2027-06-30, and each `.rpm` released before the change | Fingerprint `CFB4 69E9 9EB8 7CAA 961E  BF13 9241 DF59 F784 6543`, expires 2028-11-21 |
+| `py-findbig.rsa.pub` (RSA, 4096 bits) | The apk indexes, every `.apk`, and the FreeBSD catalog | The key py-findbig publishes with each release |
 
-Both public keys are in [`keys/`](keys). The `.deb` and `.pkg` files are not signed themselves; the signed index or catalog that lists them is.
+The public keys are in [`keys/`](keys), and the site's `packages-signing.asc` holds both OpenPGP keys. The `.deb` and `.pkg` files are not signed themselves; the signed index or catalog that lists them is.
+
+### Hosts set up before the RSA key
+
+- **Debian and Ubuntu:** fetch the key file again before 2027-06-30. After that, apt refuses the repository.
+
+  ```sh
+  sudo curl -fsSLo /etc/apt/keyrings/packages-signing.asc https://cdf-eagles.github.io/packages/packages-signing.asc
+  ```
+
+- **dnf:** the next upgrade asks to import the RSA key. An unattended upgrade gets nothing from this repository until the key is accepted.
 
 ## Licenses
 
